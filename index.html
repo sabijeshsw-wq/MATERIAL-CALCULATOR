@@ -238,25 +238,25 @@
       const edgeReport=document.querySelector('#edge-report');edgeReport.replaceChildren();Object.entries(edgeTotals).filter(([,m])=>m>0).forEach(([color,m])=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${color}</td><td>${m.toFixed(2)}</td>`;edgeReport.append(tr)});
       document.querySelector('#edge-grand-total').textContent=`Total edge band: ${totalEdge.toFixed(2)} m`;
       const boardReport=document.querySelector('#board-report-sections');boardReport.replaceChildren();
-      const byThickness={};
-      Object.values(boardTotals).sort((a,b)=>a.size.localeCompare(b.size)||a.color.localeCompare(b.color)).forEach(board=>{
+      const byColor={};
+      const thicknessOrder=['22 mm','18 mm','8 mm','16 mm'];
+      Object.values(boardTotals).forEach(board=>{
         const dims=board.size.toLowerCase().split(/[x×]/).map(Number);
         const sheetArea=dims.length===2&&dims[0]>0&&dims[1]>0?dims[0]*dims[1]/10000:207*280/10000;
         const qty=Math.ceil(board.area*1.15/sheetArea);if(qty<=0)return;
-        if(!byThickness[board.thickness])byThickness[board.thickness]=[];
-        byThickness[board.thickness].push({board,qty});
+        if(!byColor[board.color])byColor[board.color]={boards:[],edge:0};
+        byColor[board.color].boards.push({board,qty});
       });
-      const thicknessOrder=['22 mm','18 mm','16 mm','8 mm'];const thicknesses=Object.keys(byThickness).sort((a,b)=>{const ai=thicknessOrder.indexOf(a),bi=thicknessOrder.indexOf(b);return (ai<0?thicknessOrder.length:ai)-(bi<0?thicknessOrder.length:bi)||a.localeCompare(b)});
-      thicknesses.forEach(thickness=>{
-        const section=document.createElement('section');section.className='board-report-section';
-        const heading=document.createElement('h2');heading.textContent=`Board ${thickness}`;
-        const table=document.createElement('table');table.className='report-table';
-        table.innerHTML='<thead><tr><th>Color</th><th>Board size</th><th>Board quantity (sheets)</th></tr></thead><tbody></tbody>';
-        const body=table.querySelector('tbody');
-        byThickness[thickness].forEach(({board,qty})=>{const tr=document.createElement('tr');[board.color,board.size,String(qty)].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td)});body.append(tr)});
-        section.append(heading,table);boardReport.append(section);
+      Object.entries(edgeTotals).forEach(([color,metres])=>{if(metres>0){if(!byColor[color])byColor[color]={boards:[],edge:0};byColor[color].edge=metres}});
+      const colorOrder=getColors();
+      Object.keys(byColor).sort((a,b)=>{const ai=colorOrder.findIndex(c=>c.toLowerCase()===a.toLowerCase()),bi=colorOrder.findIndex(c=>c.toLowerCase()===b.toLowerCase());return (ai<0?colorOrder.length:ai)-(bi<0?colorOrder.length:bi)||a.localeCompare(b)}).forEach(color=>{
+        const group=byColor[color],section=document.createElement('section');section.className='board-report-section';
+        const heading=document.createElement('h2');heading.textContent=color;section.append(heading);
+        const boards=group.boards.sort((a,b)=>{const ai=thicknessOrder.indexOf(a.board.thickness),bi=thicknessOrder.indexOf(b.board.thickness);return (ai<0?thicknessOrder.length:ai)-(bi<0?thicknessOrder.length:bi)||a.board.size.localeCompare(b.board.size)});
+        if(boards.length||group.edge>0){const table=document.createElement('table');table.className='report-table';table.innerHTML='<thead><tr><th>Material</th><th>Board size</th><th>Required quantity</th></tr></thead><tbody></tbody>';const body=table.querySelector('tbody');boards.forEach(({board,qty})=>{const tr=document.createElement('tr');[board.thickness,board.size,`${qty} sheets`].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td)});body.append(tr)});if(group.edge>0){const tr=document.createElement('tr');[ 'Edge Band', '—', `${group.edge.toFixed(2)} m` ].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td)});body.append(tr)}section.append(table)}
+        boardReport.append(section);
       });
-      document.querySelector('#edge-report-section').style.display=Object.values(edgeTotals).some(m=>m>0)?'':'none';      if(!Object.keys(groups).length){summary.innerHTML='<p class="empty">No components yet.</p>';return}
+      document.querySelector('#edge-report-section').style.display='none';      if(!Object.keys(groups).length){summary.innerHTML='<p class="empty">No components yet.</p>';return}
       Object.entries(groups).forEach(([key,value])=>{
         const item=document.createElement('article');item.className='summary-item';
         const title=document.createElement('h3');title.textContent=key;
@@ -297,33 +297,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
